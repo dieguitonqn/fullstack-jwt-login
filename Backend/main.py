@@ -70,7 +70,7 @@ app.include_router(auth.router, prefix="/api", tags=["auth"])
 
 # Configuración de CORS
 origins = [
-    "http://localhost:3000",  # Tu frontend Next.js
+    "http://localhost:3000",  
     "http://127.0.0.1:3000",
 ]
 

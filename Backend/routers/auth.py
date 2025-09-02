@@ -118,10 +118,10 @@ async def login(response:Response, user:UserCreate , session: Session = Depends(
             status_code=status.HTTP_404_NOT_FOUND, 
             detail="Invalid authentication credentials")
 
-    # if not user.is_active:
-    #     raise HTTPException(
-    #         status_code=status.HTTP_403_FORBIDDEN, 
-    #         detail="Inactive user")
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, 
+            detail="Inactive user")
 
     # Como el usuario existe, genero un token JWT
     if not await verify_password(user, user_password):
@@ -130,45 +130,59 @@ async def login(response:Response, user:UserCreate , session: Session = Depends(
             detail="Invalid authentication password")
 
 
-    # access_token = await create_access_token(data={"sub": user.email})
-    # response.set_cookie(
-    #     key="access_token",
-    #     value=access_token,
-    #     httponly=True,
-    #     secure=False,  # Cambiar a True en producción
-    #     samesite="Lax",
+    access_token = await create_access_token(data={"sub": user.email})
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        httponly=True,
+        secure=False,  # Cambiar a True en producción
+        samesite="Lax",
         
-    # )
+    )
     return user
 
 @router.get ("/auth/mw", status_code=status.HTTP_200_OK)
 async def return_mw(
-        # resp:Response, 
-        # Cookie: Annotated[str, Cookie()], 
-        jwt_token:Annotated[dict, Depends(JWT)],
+        resp:Response, 
+        req:Request,
+        #  Cookie: Annotated[str, Cookie()], 
+        # jwt_token:Annotated[dict, Depends(JWT)],
+        
         session: Session = Depends(get_session)
         ):
-    print(f"EL jwt es: {jwt_token}")
-    # if not Cookie:
-    #     raise HTTPException(status_code=401, detail="Token not provided")
-    # print(f"Access token received: {Cookie}")
+    # print(f"EL jwt es: {jwt_token}")
 
-    email = jwt_token.get("email")
-    print(f"Email from token: {email}")
+    if not req.cookies.get("access_token"):
+        raise HTTPException(status_code=401, detail="Token not provided")
+    print(f"Access token received: {req.cookies.get('access_token')}")
+
+    # email = jwt_token.get("email")
+    # print(f"Email from token: {email}")
+    access_token = req.cookies.get("access_token")
+    print(f"Access token from cookie: {access_token}")
+
+    try:
+        payload = jwt.decode(access_token, SECRET_KEY, algorithms=[ALGORITHM])
+        email = payload.get("sub")
+        print(f"Email from token: {email}")
+    except jwt.PyJWTError as e:
+        print(f"Error decoding JWT: {e}")
+        raise HTTPException(status_code=401, detail="Invalid token")
+
     statement = select(User).where(User.email == email)
     user = session.exec(statement).first()
     
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     
-    # new_access_token = await create_access_token(data={"sub": user.email})
-    # resp.set_cookie(
-    #     key="access_token",
-    #     value=new_access_token,
-    #     httponly=True,
-    #     secure=False,
-    #     samesite="Lax",
-    # )
+    new_access_token = await create_access_token(data={"sub": user.email})
+    resp.set_cookie(
+        key="access_token",
+        value=new_access_token,
+        httponly=True,
+        secure=False,
+        samesite="Lax",
+    )
 
     return {
         # "email": user.email,

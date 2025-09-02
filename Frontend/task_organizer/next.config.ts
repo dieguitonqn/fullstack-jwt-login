@@ -5,8 +5,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
-        source: "/fapi/:path*",
-        destination: "http://back01:8000/api/:path*",
+        source: "/api/:path*",
+        destination: "http://localhost:8000/api/:path*",
         basePath: false,
       },
     ];
